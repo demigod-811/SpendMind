@@ -10,7 +10,11 @@ Design principles:
 """
 
 from pydantic import BaseModel, Field
-from typing import List, Dict, Optional
+from typing import Annotated, List, Dict, Optional
+
+# user_id is used to build file names for the saved models, so it must never
+# contain path separators or dots. Mongo ObjectIds (24 hex chars) always match.
+UserId = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
 
 
 # Shared sub-models
@@ -30,7 +34,7 @@ class DailyTotal(BaseModel):
 # Request models
 
 class TrainRequest(BaseModel):
-    user_id: str
+    user_id: UserId
     expenses: List[ExpenseItem]
     monthly_budget: float
     monthly_income: float
@@ -38,7 +42,7 @@ class TrainRequest(BaseModel):
     currency: Optional[str] = "₹"
 
 class AnalyzeRequest(BaseModel):
-    user_id: str
+    user_id: UserId
     expense: ExpenseItem
     history: Optional[List[ExpenseItem]] = Field(default_factory=list)
     monthly_budget: float
@@ -48,14 +52,14 @@ class AnalyzeRequest(BaseModel):
     currency: Optional[str] = "₹"
 
 class ForecastRequest(BaseModel):
-    user_id: str
+    user_id: UserId
     daily_totals: List[DailyTotal]
     monthly_budget: float
     monthly_income: float
     monthly_expenses_cap: Optional[float] = None
 
 class SummaryRequest(BaseModel):
-    user_id: str
+    user_id: UserId
     expenses: List[ExpenseItem]
     anomaly_count: Optional[int] = 0
     monthly_budget: float
