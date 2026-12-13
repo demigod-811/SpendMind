@@ -2,17 +2,22 @@ import { GoogleGenAI } from "@google/genai";
 import Expense from "../models/Expense.js";
 import MonthlySummary from "../models/MonthlySummary.js";
 
-const GEMINI_MODEL = "gemini-2.5-flash";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
 export const getCoachInsights = async (req, res) => {
   try {
-    const user = req.user; 
-    const { chatMessage, chatHistory = [] } = req.body || {}; 
-    
+    const user = req.user;
+    const { chatMessage, chatHistory = [] } = req.body || {};
+
+    if (chatMessage !== undefined && (typeof chatMessage !== "string" || chatMessage.length > 2000))
+      return res.status(400).json({ message: "Message must be text of up to 2000 characters." });
+    if (!Array.isArray(chatHistory) || chatHistory.length > 50)
+      return res.status(400).json({ message: "Invalid chat history." });
+
     const now = new Date();
     const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 
-    // 1. Gather Database Info (This rarely fails)
+    // 1. Gather the user's finance data
     const [currentSummaryDoc, pastSummaries, recentAnomalies] = await Promise.all([
       MonthlySummary.findOne({ user_id: user._id, month }),
       MonthlySummary.find({ user_id: user._id }).sort({ month: -1 }).limit(3),
@@ -61,14 +66,13 @@ export const getCoachInsights = async (req, res) => {
       5. PERSONALIZATION: Address the user as ${user.name}.
     `;
 
-    // 2. Safely Initialize the AI SDK 
+    // 2. Initialise the AI SDK
     let ai;
     try {
-      if (!process.env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY is missing from your .env file.");
+      if (!process.env.GEMINI_API_KEY) throw new Error("The AI Coach is not configured on this server.");
       ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     } catch (initErr) {
-      console.error("AI Configuration Error:", initErr.message);
-      // Return a 200 OK, but send the error to the UI
+      console.error("AI Configuration Error: GEMINI_API_KEY is missing from the server .env file.");
       if (chatMessage) return res.json({ reply: `⚠️ System Error: ${initErr.message}` });
       return res.json({ 
         messages: [{ type: "danger", icon: "⚠️", title: "Configuration Error", body: initErr.message }],
@@ -111,19 +115,31 @@ export const getCoachInsights = async (req, res) => {
         });
       }
     } catch (aiErr) {
-      // 🚨 If Gemini rejects the request (e.g. invalid key, quota exceeded), catch it here!
-      console.error("Gemini API Error details logged to server:", aiErr.message);
+      // Log the real error for debugging; show the user a friendly message only.
+      console.error("Gemini API error:", aiErr);
+
+      const errorString = String(aiErr.message || aiErr);
+      let friendlyMessage = "Something went wrong while consulting the AI Coach. Please try again shortly.";
+      let alertIcon = "🔌";
+      let alertTitle = "AI Connection Error";
+
+      if (errorString.includes("429") || errorString.includes("RESOURCE_EXHAUSTED") || errorString.includes("quota")) {
+          friendlyMessage = "🚀 The AI engine is running hot right now! We are putting a brief hold on requests to catch up. Please give it another shot in a moment.";
+          alertIcon = "⏳";
+          alertTitle = "AI Engine Busy";
+      }
+
+      if (chatMessage) return res.json({ reply: `⚠️ ${friendlyMessage}` });
       
-      if (chatMessage) return res.json({ reply: `⚠️ AI Connection Error: ${aiErr.message}` });
       return res.json({ 
-        messages: [{ type: "danger", icon: "🔌", title: "AI Connection Error", body: `Failed to reach Google Gemini: ${aiErr.message}` }],
+        messages: [{ type: "warning", icon: alertIcon, title: alertTitle, body: friendlyMessage }],
         summary_available: !!currentSummary, month
       });
     }
 
   } catch (dbErr) {
-    // Only throw a real 500 if the MongoDB Database itself crashes
-    console.error("Database Error:", dbErr);
-    res.status(500).json({ message: "Fatal database error: " + dbErr.message });
+    // Only a real 500 if the database itself fails
+    console.error("Database error:", dbErr);
+    res.status(500).json({ message: "Something went wrong. Please try again." });
   }
 };

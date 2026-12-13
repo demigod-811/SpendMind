@@ -1,9 +1,18 @@
-import axios from "axios";
 import Expense from "../models/Expense.js";
 import MonthlySummary from "../models/MonthlySummary.js";
 import User from "../models/User.js";
+import { AI } from "../utils/aiClient.js";
+import { isString, isMonth, isIsoDate, toPositiveInt } from "../utils/validate.js";
 
-const AI = () => axios.create({ baseURL: process.env.AI_ENGINE_URL || "http://localhost:8000", timeout: 15000 });
+const currentMonth = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+};
+
+const serverError = (res, err, where) => {
+  console.error(`${where} failed:`, err);
+  return res.status(500).json({ message: "Something went wrong. Please try again." });
+};
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -68,8 +77,17 @@ async function triggerTraining(user) {
 
 export const addExpense = async (req, res) => {
   try {
-    const { amount, category, date, note } = req.body;
+    const { amount, category, date, note } = req.body || {};
     const user = req.user;
+
+    if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0)
+      return res.status(400).json({ message: "Amount must be a number greater than 0." });
+    if (!isString(category) || !category.trim() || category.length > 50)
+      return res.status(400).json({ message: "Please provide a category." });
+    if (!isIsoDate(date))
+      return res.status(400).json({ message: "Date must be in YYYY-MM-DD format." });
+    if (note !== undefined && (!isString(note) || note.length > 500))
+      return res.status(400).json({ message: "Note must be text of up to 500 characters." });
 
     // Fetch recent history for cold-start context
     const history = await Expense.find({ user_id: user._id })
@@ -121,27 +139,34 @@ export const addExpense = async (req, res) => {
 
     res.status(201).json({ expense, ai: aiResult });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    serverError(res, err, "Request");
   }
 };
 
 export const getExpenses = async (req, res) => {
   try {
-    const { month, category, anomaly_only, limit = 100, page = 1 } = req.query;
+    const { month, category, anomaly_only } = req.query;
+    const limit = toPositiveInt(req.query.limit, 100, 500);
+    const page = toPositiveInt(req.query.page, 1, 100000);
     const filter = { user_id: req.user._id };
-    if (month) filter.date = { $regex: `^${month}` };
-    if (category) filter.category = category.toLowerCase();
+    if (month !== undefined) {
+      if (!isMonth(month)) return res.status(400).json({ message: "month must be YYYY-MM." });
+      filter.date = { $regex: `^${month}` };
+    }
+    if (category !== undefined) {
+      if (!isString(category)) return res.status(400).json({ message: "Invalid category." });
+      filter.category = category.toLowerCase();
+    }
     if (anomaly_only === "true") filter.is_anomaly = true;
 
-    const skip = (parseInt(page) - 1) * parseInt(limit);
     const [expenses, total] = await Promise.all([
-      Expense.find(filter).sort({ date: -1, createdAt: -1 }).skip(skip).limit(parseInt(limit)),
+      Expense.find(filter).sort({ date: -1, createdAt: -1 }).skip((page - 1) * limit).limit(limit),
       Expense.countDocuments(filter),
     ]);
 
-    res.json({ expenses, total, page: parseInt(page), pages: Math.ceil(total / parseInt(limit)) });
+    res.json({ expenses, total, page, pages: Math.ceil(total / limit) });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    serverError(res, err, "Request");
   }
 };
 
@@ -159,15 +184,14 @@ export const deleteExpense = async (req, res) => {
 
     res.json({ message: "Deleted" });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    serverError(res, err, "Request");
   }
 };
 
 export const getForecast = async (req, res) => {
   try {
     const user = req.user;
-    const now = new Date();
-    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const month = currentMonth();
 
     const expenses = await Expense.find({
       user_id: user._id,
@@ -190,26 +214,25 @@ export const getForecast = async (req, res) => {
 
     res.json(data);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    serverError(res, err, "Request");
   }
 };
 
 export const getMonthlySummaries = async (req, res) => {
   try {
-    const { months = 6 } = req.query;
+    const months = toPositiveInt(req.query.months, 6, 36);
     const summaries = await MonthlySummary.find({ user_id: req.user._id })
       .sort({ month: -1 })
-      .limit(parseInt(months));
+      .limit(months);
     res.json(summaries);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    serverError(res, err, "Request");
   }
 };
 
 export const getCurrentSummary = async (req, res) => {
   try {
-    const now = new Date();
-    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const month = currentMonth();
     let summary = await MonthlySummary.findOne({ user_id: req.user._id, month });
 
     if (!summary) {
@@ -220,20 +243,19 @@ export const getCurrentSummary = async (req, res) => {
 
     res.json(summary || null);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    serverError(res, err, "Request");
   }
 };
 
 export const getAnalytics = async (req, res) => {
   try {
-    const { months = 6 } = req.query;
+    const months = toPositiveInt(req.query.months, 6, 36);
     const summaries = await MonthlySummary.find({ user_id: req.user._id })
       .sort({ month: -1 })
-      .limit(parseInt(months));
+      .limit(months);
 
     const user = req.user;
-    const now = new Date();
-    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const month = currentMonth();
 
     // Anomaly history
     const anomalies = await Expense.find({ user_id: user._id, is_anomaly: true })
@@ -262,6 +284,6 @@ export const getAnalytics = async (req, res) => {
       worst_month: summaries.reduce((worst, s) => (!worst || s.budget_utilization > worst.budget_utilization ? s : worst), null),
     });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    serverError(res, err, "Request");
   }
 };
