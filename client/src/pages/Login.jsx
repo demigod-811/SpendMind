@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
-import { Zap, Eye, EyeOff } from "lucide-react";
+import { Zap, Eye, EyeOff, BrainCircuit, } from "lucide-react";
 
 export default function Login() {
   const { login } = useAuth();
@@ -59,7 +59,7 @@ export default function Login() {
             alignItems: "center", justifyContent: "center",
             margin: "0 auto 24px", boxShadow: "0 0 40px var(--accent-glow)",
           }}>
-            <Zap size={30} color="#0a0b0e" strokeWidth={2.5} />
+            <BrainCircuit size={30} color="#0a0b0e" strokeWidth={2.5} />
           </div>
           <h1 style={{ fontSize: "2.4rem", marginBottom: 12 }}>
             Spend<span style={{ color: "var(--accent)" }}>Mind</span>

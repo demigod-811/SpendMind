@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, PlusCircle, BarChart3, Brain,
-  Settings, LogOut, Zap, TrendingUp,
+  Settings, LogOut, Zap, TrendingUp, BrainCircuit,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { resolveSymbol } from "../utils/format.js";
@@ -42,7 +42,7 @@ export default function Navbar() {
             background: "var(--accent)",
             display: "flex", alignItems: "center", justifyContent: "center",
           }}>
-            <Zap size={18} color="#0a0b0e" strokeWidth={2.5} />
+            <BrainCircuit size={18} color="#0a0b0e" strokeWidth={2.5} />
           </div>
           <div>
             <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: "1.05rem", letterSpacing: "-0.03em" }}>

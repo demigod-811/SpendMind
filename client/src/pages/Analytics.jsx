@@ -52,7 +52,6 @@ export default function Analytics() {
 
   const catDrift = (data?.categoryDrift || []).slice(0, 6);
 
-  // ✅ FIX: Correctly parsing plain object directly with Object.entries
   const catData = summaries[0]?.total_by_category
     ? Object.entries(summaries[0].total_by_category)
         .map(([name, value]) => ({ name, value: Math.round(value) }))
@@ -142,7 +141,6 @@ export default function Analytics() {
                         <Cell key={i} fill={getCategoryColor(entry.name)} />
                       ))}
                     </Pie>
-                    {/* ✅ FIX: Legend Layout fixed to the right to prevent overlap */}
                     <Legend
                       layout="vertical"
                       verticalAlign="middle"

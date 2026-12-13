@@ -33,29 +33,29 @@ export default function App() {
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
           <Route path="/dashboard" element={
-            
+            <PrivateRoute>
               <ProtectedLayout><Dashboard /></ProtectedLayout>
-            
+            </PrivateRoute>
           } />
           <Route path="/add" element={
-            
+            <PrivateRoute>
               <ProtectedLayout><AddExpense /></ProtectedLayout>
-            
+            </PrivateRoute>
           } />
           <Route path="/analytics" element={
-            
+            <PrivateRoute>
               <ProtectedLayout><Analytics /></ProtectedLayout>
-           
+            </PrivateRoute>
           } />
           <Route path="/ai-coach" element={
-            
+            <PrivateRoute>
               <ProtectedLayout><AICoach /></ProtectedLayout>
-            
+            </PrivateRoute>
           } />
           <Route path="/settings" element={
-            
+            <PrivateRoute>
               <ProtectedLayout><Settings /></ProtectedLayout>
-            
+            </PrivateRoute>
           } />
         </Routes>
       </BrowserRouter>

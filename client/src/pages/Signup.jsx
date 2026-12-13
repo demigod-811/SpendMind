@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
-import { Zap } from "lucide-react";
+import { BrainCircuit } from "lucide-react";
 
 const CURRENCIES = ["INR", "USD", "EUR", "GBP", "SGD", "AED", "CAD", "AUD"];
 
@@ -49,7 +49,7 @@ export default function Signup() {
           width: 40, height: 40, borderRadius: 10, background: "var(--accent)",
           display: "flex", alignItems: "center", justifyContent: "center",
         }}>
-          <Zap size={20} color="#0a0b0e" strokeWidth={2.5} />
+          <BrainCircuit size={20} color="#0a0b0e" strokeWidth={2.5} />
         </div>
         <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: "1.3rem" }}>
           Spend<span style={{ color: "var(--accent)" }}>Mind</span>
