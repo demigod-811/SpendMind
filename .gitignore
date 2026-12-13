@@ -1,5 +1,33 @@
-﻿node_modules/
-.env
+﻿# Dependencies
+node_modules/
 venv/
+.venv/
+
+# Environment (keep the .env.example templates)
+.env
+.env.*
+!.env.example
+
+# Build output
+dist/
+build/
+
+# Python
 __pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Per-user trained ML models (generated at runtime; keep the folder itself)
+ai-engine/saved_models/*
+!ai-engine/saved_models/.gitkeep
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / editor
 .DS_Store
+Thumbs.db
+.vscode/
+.idea/
